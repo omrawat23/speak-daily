@@ -18,12 +18,13 @@ Everything is stored in your browser (localStorage); recordings never leave your
 
 ## Run locally
 
-It is a single static `index.html`. The camera needs a secure origin, so serve it rather than opening the file:
+Vite + React + Tailwind. Every UI component comes from [Fluid Functionalism](https://www.fluidfunctionalism.com) (shadcn registry).
 
 ```
-python -m http.server 5173
+npm install
+npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173 (the camera needs localhost or https).
 
 Based on ideas from *How to Speak Articulately* (Yasir Khan) and *Learn to speak, or die* (Faazil). Teleprompter passages are original writing.
