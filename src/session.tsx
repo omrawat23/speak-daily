@@ -327,20 +327,22 @@ export function Session({ mode, onExit }: { mode: Mode; onExit: () => void }) {
           finishRecording(total);
         }}
         header={
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-muted-foreground">{passage.t}</span>
+            <Button variant="secondary" size="compact" onClick={() => resetPrompter({ pi: randomPassage(prom.pi) })}>
+              ↻ Random passage
+            </Button>
+          </div>
+        }
+        settings={
           <>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-medium">{passage.t}</span>
-              <Button variant="secondary" size="compact" onClick={() => resetPrompter({ pi: randomPassage(prom.pi) })}>
-                ↻ Random passage
-              </Button>
-            </div>
             <Tabs selectedIndex={modeIdx} onSelect={(i) => resetPrompter({ mode: PMODES[i].k })}>
               {PMODES.map((m, i) => (
                 <TabsItem key={m.k} index={i} label={m.label} />
               ))}
             </Tabs>
             <p className="text-muted-foreground text-sm">{PMODES[modeIdx].how}</p>
-            <div className="max-w-md">
+            <div>
               <Slider
                 label="Words per minute"
                 value={prom.wpm}
@@ -352,28 +354,26 @@ export function Session({ mode, onExit }: { mode: Mode; onExit: () => void }) {
               />
               <p className="text-muted-foreground mt-1 text-sm">Speed ladder: 120, then 150, then 180.</p>
             </div>
+            <Accordion type="single" collapsible>
+              <AccordionItem value="own">
+                <AccordionTrigger>Use your own text</AccordionTrigger>
+                <AccordionContent>
+                  <OwnText initial={prom.own} onUse={(v) => resetPrompter({ own: v, pi: -1 })} />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </>
         }
         controls={
-          <Controls>
-            <span className="flex-1" />
-            <Button variant="destructive" onClick={() => void toggle()}>
-              {run ? "Pause" : elapsed.current > 0 ? "Resume" : "● Start"}
+          <div className="flex flex-1 flex-col gap-2">
+            <Button variant={run ? "secondary" : "primary"} className="w-full" onClick={() => void toggle()}>
+              {run ? "Pause" : elapsed.current > 0 ? "Resume" : "● Start recording"}
             </Button>
-            <Button variant="secondary" onClick={skip}>
-              Skip →
+            <Button variant="secondary" className="w-full" onClick={skip}>
+              {elapsed.current > 0 ? "Finish and review →" : "Skip →"}
             </Button>
-          </Controls>
-        }
-        footer={
-          <Accordion type="single" collapsible>
-            <AccordionItem value="own">
-              <AccordionTrigger>Use your own text</AccordionTrigger>
-              <AccordionContent>
-                <OwnText initial={prom.own} onUse={(v) => resetPrompter({ own: v, pi: -1 })} />
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+            <p className="text-muted-foreground text-xs">Space start / pause · → next</p>
+          </div>
         }
       />
     );
@@ -637,7 +637,7 @@ export function Session({ mode, onExit }: { mode: Mode; onExit: () => void }) {
           Exit
         </Button>
       </header>
-      <div className="grid gap-6 pt-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className={`grid gap-6 pt-5 ${st.id === "prompter" ? "" : "lg:grid-cols-[minmax(0,1fr)_280px]"}`}>
         <div className="flex min-w-0 flex-col gap-4">
           {mstate === "none" && (st.cam || st.record) ? (
             <Banner status="warning">
@@ -647,7 +647,7 @@ export function Session({ mode, onExit }: { mode: Mode; onExit: () => void }) {
           ) : null}
           {body}
         </div>
-        <aside className="order-first lg:order-none">
+        <aside className={st.id === "prompter" ? "hidden" : "order-first lg:order-none"}>
           <ThinkingSteps open className="w-full">
             <ThinkingStepsHeader meta={`Step ${cur + 1} of ${steps.length}`}>Session</ThinkingStepsHeader>
             <ThinkingStepsContent>
@@ -687,11 +687,11 @@ function Cue({ children, small }: { children: ReactNode; small?: boolean }) {
   );
 }
 
-function Ring({ total, left, live }: { total: number; left: number; live: boolean }) {
+function Ring({ total, left, live, small }: { total: number; left: number; live: boolean; small?: boolean }) {
   const r = 74;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative mx-auto size-36 sm:size-40">
+    <div className={`relative shrink-0 ${small ? "size-24" : "mx-auto size-36 sm:size-40"}`}>
       <svg viewBox="0 0 170 170" className="size-full -rotate-90">
         <circle cx="85" cy="85" r={r} fill="none" strokeWidth="10" className="stroke-muted" />
         <circle
@@ -706,7 +706,7 @@ function Ring({ total, left, live }: { total: number; left: number; live: boolea
           className={`${live ? "stroke-red-600" : "stroke-foreground"} transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none`}
         />
       </svg>
-      <div className="absolute inset-0 grid place-items-center text-4xl font-semibold tabular-nums">{fmt(Math.max(0, Math.ceil(left)))}</div>
+      <div className={`absolute inset-0 grid place-items-center font-semibold tabular-nums ${small ? "text-2xl" : "text-4xl"}`}>{fmt(Math.max(0, Math.ceil(left)))}</div>
     </div>
   );
 }
@@ -808,7 +808,7 @@ function Prompter({
   elapsed,
   onDone,
   header,
-  footer,
+  settings,
   controls,
 }: {
   tl: Timeline;
@@ -818,7 +818,7 @@ function Prompter({
   controls: ReactNode;
   onDone: (total: number) => void;
   header: ReactNode;
-  footer: ReactNode;
+  settings: ReactNode;
 }) {
   const [t, setT] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -870,46 +870,48 @@ function Prompter({
   const look = t < f.m;
   const started = t > 0;
   return (
-    <>
-      <div className="grid grid-cols-1 items-center gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <Ring total={Math.ceil(tl.total)} left={tl.total - t} live={run} />
-        <div className="flex flex-col gap-3">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
           <h1 className="text-3xl font-semibold tracking-tight">Teleprompter</h1>
           {header}
         </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)] md:items-start">
-        <ScrollArea ref={box} className="bg-muted h-[56vh] min-h-56 rounded-xl text-2xl leading-relaxed sm:text-[28px]" viewportClassName="[&>div]:!block">
-          <div className="p-6 sm:p-8">
-          {mode === "flash" ? (
-            <div className={`grid min-h-44 place-items-center text-center ${started && !look ? "text-muted-foreground text-lg" : ""}`}>
-              {!started ? "Press Start. Read the phrase, then look up and say it." : look ? f.txt : "Now say it. Eyes on the camera."}
-            </div>
-          ) : (
-            tl.W.map((x, i) => {
-              let cls = "";
-              if (mode === "reveal" && i >= idx) {
-                cls = "invisible";
-              } else if (i === idx - 1) {
-                cls = "text-red-600";
-              } else if (mode === "karaoke" && i < idx - 1) {
-                cls = "text-muted-foreground";
-              }
-              return (
-                <span key={i} data-i={i} className={cls}>
-                  {x.w}{" "}
-                </span>
-              );
-            })
-          )}
+        <ScrollArea ref={box} className="bg-muted h-[calc(100dvh-170px)] min-h-80 rounded-xl text-2xl leading-relaxed sm:text-[30px]" viewportClassName="[&>div]:!block">
+          <div className="p-6 sm:p-10">
+            {mode === "flash" ? (
+              <div className={`grid min-h-[50dvh] place-items-center text-center ${started && !look ? "text-muted-foreground text-lg" : ""}`}>
+                {!started ? "Press Start. Read the phrase, then look up and say it." : look ? f.txt : "Now say it. Eyes on the camera."}
+              </div>
+            ) : (
+              tl.W.map((x, i) => {
+                let cls = "";
+                if (mode === "reveal" && i >= idx) {
+                  cls = "invisible";
+                } else if (i === idx - 1) {
+                  cls = "text-red-600";
+                } else if (mode === "karaoke" && i < idx - 1) {
+                  cls = "text-muted-foreground";
+                }
+                return (
+                  <span key={i} data-i={i} className={cls}>
+                    {x.w}{" "}
+                  </span>
+                );
+              })
+            )}
           </div>
         </ScrollArea>
-        <LiveVideo rec={run} label={run ? `REC ${fmt(Math.floor(t))}` : "LIVE"} />
       </div>
-      <LiveTranscript />
-      {footer}
-      {controls}
-    </>
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-4">
+        <LiveVideo rec={run} label={run ? `REC ${fmt(Math.floor(t))}` : "LIVE"} />
+        <div className="flex items-center gap-4">
+          <Ring total={Math.ceil(tl.total)} left={tl.total - t} live={run} small />
+          {controls}
+        </div>
+        <LiveTranscript />
+        {settings}
+      </aside>
+    </div>
   );
 }
 
